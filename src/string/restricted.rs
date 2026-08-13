@@ -367,7 +367,7 @@ impl CharSet for Utf8CharSet {
             Some(ch) => ch,
             None => return Err(CharSetError),
         };
-        if first < 0xC0 || second < 0x80 {
+        if first < 0xC0 || second < 0x80 || second > 0xBF {
             return Err(CharSetError)
         }
         if first < 0xE0 {
@@ -386,7 +386,7 @@ impl CharSet for Utf8CharSet {
             Some(ch) => ch,
             None => return Err(CharSetError)
         };
-        if third < 0x80 {
+        if third < 0x80 || third > 0xBF {
             return Err(CharSetError)
         }
         if first < 0xF0 {
@@ -406,7 +406,7 @@ impl CharSet for Utf8CharSet {
             Some(ch) => ch,
             None => return Err(CharSetError)
         };
-        if first > 0xF7 || fourth < 0x80 {
+        if first > 0xF7 || fourth < 0x80 || fourth > 0xBF {
             return Err(CharSetError)
         }
         let codepoint = ((u32::from(first & 0x07)) << 18) |
