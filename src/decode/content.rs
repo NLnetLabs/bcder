@@ -1167,7 +1167,12 @@ impl<'a, S: Source + 'a> Constructed<'a, S> {
             }
             else {
                 // Indefinite constructed value. Simply push a `None` to the
-                // stack, if the caller likes it.
+                // stack, if the caller likes it. Unless it is DER.
+                if self.mode == Mode::Der {
+                    return Err(self.source.content_err(
+                        "indefinite length constructed in DER mode"
+                    ))
+                }
                 if let Err(err) = op(tag, constructed, stack.len()) {
                     return Err(self.content_err(err));
                 }
