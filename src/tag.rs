@@ -378,6 +378,14 @@ impl Tag {
         if (data[0] & Tag::SINGLEBYTE_DATA_MASK) == Tag::SINGLEBYTE_DATA_MASK {
             for i in 1..=3 {
                 data[i] = source.take_u8()?;
+
+                if i == 1 && data[1] == Tag::LAST_OCTET_MASK {
+                    return Err(source.content_err(
+                        "invalid tag value (8.1.2.4.2c: bits 7 to 1 of the \
+                        first subsequent octet shall not all be zero.)"
+                    ));
+                }
+                
                 if data[i] & Tag::LAST_OCTET_MASK == 0 {
                     return Ok(Some((Tag(data), constructed)));
                 }
@@ -437,6 +445,12 @@ impl Tag {
                     ))
                 }
                 i += 1;
+            }
+            if data[1] == Tag::LAST_OCTET_MASK {
+                return Err(source.content_err(
+                    "invalid tag value (8.1.2.4.2c: bits 7 to 1 of the first \
+                    subsequent octet shall not all be zero.)"
+                ));
             }
         }
         let (tag, constructed) = (
@@ -707,5 +721,11 @@ mod test {
         assert!(
             Tag::take_from(&mut short_tag.into_source()).is_err()
         );
+    }
+
+    #[test]
+    fn qifan_universal_0_large() {
+        let tag = Tag::take_from(&mut b"\x1F\x80\x00".into_source());
+        assert!(tag.is_err());
     }
 }
