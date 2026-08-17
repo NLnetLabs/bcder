@@ -3,7 +3,7 @@
 //! This is a private module. Its public items are re-exported by the parent.
 
 use std::{fmt, io};
-use crate::decode::{DecodeError, Source};
+use crate::{Mode, decode::{DecodeError, Source}};
 
 
 //------------ Tag -----------------------------------------------------------
@@ -481,6 +481,84 @@ impl Tag {
             buf[0] |= Tag::CONSTRUCTED_MASK
         }
         target.write_all(&buf[..self.encoded_len()])
+    }
+}
+
+impl Tag {
+
+    /// Check if the combination of constructed and tag type matches the
+    /// requirements from X.690.
+    pub fn check_combination<S: Source>(
+        source: &mut S,
+        tag: Self, 
+        constructed: bool,
+        mode: Mode,
+    ) -> Result<(), DecodeError<S::Error>> {
+        if tag == Tag::BOOLEAN && constructed {
+            // X.690 8.2.1
+            return Err(source.content_err(
+                "constructed boolean value"
+            ))
+        }
+
+        if tag == Tag::BOOLEAN && constructed {
+            // X.690 8.3.1
+            return Err(source.content_err(
+                "constructed integer value"
+            ))
+        }
+
+        if tag == Tag::ENUMERATED && constructed {
+            // X.690 8.4
+            return Err(source.content_err(
+                "constructed enumerated value"
+            ))
+        }
+
+        if tag == Tag::REAL && constructed {
+            // X.690 8.4
+            return Err(source.content_err(
+                "constructed real value"
+            ))
+        }
+
+        if tag == Tag::NULL && constructed {
+            // X.690 8.8.1
+            return Err(source.content_err(
+                "constructed null value"
+            ))
+        }
+
+        if tag == Tag::SEQUENCE && !constructed {
+            // X.690 8.9.1
+            return Err(source.content_err(
+                "primitive sequence value"
+            ))
+        }
+
+        if tag == Tag::SET && !constructed {
+            // X.690 8.11.1
+            return Err(source.content_err(
+                "primitive set value"
+            ))
+        }
+
+        if mode == Mode::Der {
+            // X.690 10.2
+            if tag == Tag::OCTET_STRING && constructed {
+                return Err(source.content_err(
+                    "constructed octet string in DER mode"
+                )) 
+            }
+            if tag == Tag::BIT_STRING && constructed {
+                return Err(source.content_err(
+                    "constructed bit string in DER mode"
+                )) 
+            }
+
+        }
+
+        Ok(())
     }
 }
 
