@@ -247,6 +247,11 @@ impl OctetString {
         constructed.capture(|con| {
             while let Some(()) = con.take_opt_primitive_if(Tag::OCTET_STRING,
                                                            |primitive| {
+                if primitive.remaining() == 0 {
+                    return Err(primitive.content_err(
+                        "string requires >=1 content octets in CER mode"
+                    ));
+                }
                 if primitive.remaining() > 1000 {
                     return Err(primitive.content_err(
                         "long string component in CER mode"
