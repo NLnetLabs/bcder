@@ -470,7 +470,7 @@ impl Tag {
                 }
                 i += 1;
             }
-            if data[1] == Tag::LAST_OCTET_MASK {
+            if data[1] & !Tag::LAST_OCTET_MASK == 0 {
                 return Err(source.content_err(
                     "invalid tag value (8.1.2.4.2c: bits 7 to 1 of the first \
                     subsequent octet shall not all be zero.)"
