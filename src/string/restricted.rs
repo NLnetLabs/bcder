@@ -350,6 +350,13 @@ pub type Utf8String = RestrictedString<Utf8CharSet>;
 #[derive(Clone, Copy, Debug)]
 pub struct Utf8CharSet;
 
+impl Utf8CharSet {
+    /// Returns whether `ch` is a continuation octet.
+    fn is_cont(ch: u8) -> bool {
+        (ch & 0b1100_0000) == 0b1000_0000
+    }
+}
+
 impl CharSet for Utf8CharSet {
     const TAG: Tag = Tag::UTF8_STRING;
 
@@ -367,7 +374,7 @@ impl CharSet for Utf8CharSet {
             Some(ch) => ch,
             None => return Err(CharSetError),
         };
-        if first < 0xC0 || !(0x80..=0xBF).contains(&second) {
+        if first < 0xC0 || !Self::is_cont(second) {
             return Err(CharSetError)
         }
         if first < 0xE0 {
@@ -386,7 +393,7 @@ impl CharSet for Utf8CharSet {
             Some(ch) => ch,
             None => return Err(CharSetError)
         };
-        if !(0x80..=0xBF).contains(&third) {
+        if !Self::is_cont(third) {
             return Err(CharSetError)
         }
         if first < 0xF0 {
@@ -406,7 +413,7 @@ impl CharSet for Utf8CharSet {
             Some(ch) => ch,
             None => return Err(CharSetError)
         };
-        if first > 0xF7 || !(0x80..=0xBF).contains(&fourth) {
+        if first > 0xF7 || !Self::is_cont(fourth) {
             return Err(CharSetError)
         }
         let codepoint = ((u32::from(first & 0x07)) << 18) |
