@@ -244,14 +244,16 @@ impl OctetString {
         constructed: &mut decode::Constructed<S>
     ) -> Result<Self, DecodeError<S::Error>> {
         let mut short = false;
+        let mut first = true;
         constructed.capture(|con| {
             while let Some(()) = con.take_opt_primitive_if(Tag::OCTET_STRING,
                                                            |primitive| {
-                if primitive.remaining() == 0 {
+                if !first && primitive.remaining() == 0 {
                     return Err(primitive.content_err(
                         "string requires >=1 content octets in CER mode"
                     ));
                 }
+                first = false;
                 if primitive.remaining() > 1000 {
                     return Err(primitive.content_err(
                         "long string component in CER mode"
