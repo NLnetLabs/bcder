@@ -688,7 +688,10 @@ impl<'a, S: Source + 'a> Constructed<'a, S> {
                     }
                 }
                 let old_limit = self.source.limit_further(Some(len));
-                let res = {
+
+                // Wrap this in a closure so we can always reset the limit
+                // even if it errors out.
+                let res = (|| {
                     let mut content = if constructed {
                         // Definite length constructed values are not allowed
                         // in CER.
@@ -710,10 +713,13 @@ impl<'a, S: Source + 'a> Constructed<'a, S> {
                     };
                     let res = op(tag, &mut content)?;
                     content.exhausted()?;
-                    res
-                };
+                    Ok(res)
+                })();
                 self.source.set_limit(old_limit.map(|x| x - len));
-                Ok(Some(res))
+                match res {
+                    Ok(res) => Ok(Some(res)),
+                    Err(err) => Err(err)
+                }
             }
             Length::Indefinite => {
                 if !constructed || self.mode == Mode::Der {
