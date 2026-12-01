@@ -334,12 +334,7 @@ impl PartialEq for BitString {
         }
 
         // Check the last part matches for the amount of bits that are used
-        if  self.bits[last_idx] >> self.unused() != 
-            other.bits[last_idx] >> self.unused()
-        {
-            return false;
-        }
-        true
+        self.bits[last_idx] >> self.unused() == other.bits[last_idx] >> self.unused()
     }
 }
 
