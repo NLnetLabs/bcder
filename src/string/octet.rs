@@ -247,17 +247,17 @@ impl OctetString {
         constructed.capture(|con| {
             while let Some(()) = con.take_opt_primitive_if(Tag::OCTET_STRING,
                                                            |primitive| {
+                if short {
+                    return Err(primitive.content_err(
+                        "short non-terminal string component in CER mode"
+                    ));
+                }
                 if primitive.remaining() > 1000 {
                     return Err(primitive.content_err(
                         "long string component in CER mode"
                     ));
                 }
                 if primitive.remaining() < 1000 {
-                    if short {
-                        return Err(primitive.content_err(
-                            "short non-terminal string component in CER mode"
-                        ));
-                    }
                     short = true
                 }
                 primitive.skip_all()
