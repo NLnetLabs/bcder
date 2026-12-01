@@ -350,6 +350,13 @@ pub type Utf8String = RestrictedString<Utf8CharSet>;
 #[derive(Clone, Copy, Debug)]
 pub struct Utf8CharSet;
 
+impl Utf8CharSet {
+    /// Returns whether `ch` is a continuation octet.
+    fn is_cont(ch: u8) -> bool {
+        (ch & 0b1100_0000) == 0b1000_0000
+    }
+}
+
 impl CharSet for Utf8CharSet {
     const TAG: Tag = Tag::UTF8_STRING;
 
@@ -367,7 +374,7 @@ impl CharSet for Utf8CharSet {
             Some(ch) => ch,
             None => return Err(CharSetError),
         };
-        if first < 0xC0 || second < 0x80 {
+        if first < 0xC0 || !Self::is_cont(second) {
             return Err(CharSetError)
         }
         if first < 0xE0 {
@@ -386,7 +393,7 @@ impl CharSet for Utf8CharSet {
             Some(ch) => ch,
             None => return Err(CharSetError)
         };
-        if third < 0x80 {
+        if !Self::is_cont(third) {
             return Err(CharSetError)
         }
         if first < 0xF0 {
@@ -406,7 +413,7 @@ impl CharSet for Utf8CharSet {
             Some(ch) => ch,
             None => return Err(CharSetError)
         };
-        if first > 0xF7 || fourth < 0x80 {
+        if first > 0xF7 || !Self::is_cont(fourth) {
             return Err(CharSetError)
         }
         let codepoint = ((u32::from(first & 0x07)) << 18) |
@@ -605,24 +612,58 @@ mod test {
     fn should_reject_surrogate_code_points() {
         // Surrogate U+D800: bytes ED A0 80
         let os = OctetString::new(Bytes::from_static(b"\xed\xa0\x80"));
-        assert!(Utf8String::new(os).is_err(), "should reject surrogate U+D800");
+        assert!(Utf8String::new(os).is_err());
 
         // Surrogate U+DFFF: bytes ED BF BF
         let os = OctetString::new(Bytes::from_static(b"\xed\xbf\xbf"));
-        assert!(Utf8String::new(os).is_err(), "should reject surrogate U+DFFF");
+        assert!(Utf8String::new(os).is_err());
     }
 
     #[test]
     fn should_reject_overlong_encoding() {
         // Overlong encoding of U+0000: C0 80
         let os = OctetString::new(Bytes::from_static(b"\xc0\x80"));
-        assert!(Utf8String::new(os).is_err(), "should reject overlong encoding");
+        assert!(Utf8String::new(os).is_err());
     }
 
     #[test]
     fn should_reject_above_max_unicode() {
         // U+110000 (above max valid Unicode): F4 90 80 80
         let os = OctetString::new(Bytes::from_static(b"\xf4\x90\x80\x80"));
-        assert!(Utf8String::new(os).is_err(), "should reject code points above U+10FFFF");
+        assert!(Utf8String::new(os).is_err());
+    }
+
+    #[test]
+    fn should_reject_out_of_range_continuation() {
+        assert!(
+            Utf8String::new(
+                OctetString::new(Bytes::from_static(b"\xc2\xc0"))
+            ).is_err()
+        );
+        assert!(
+            Utf8String::new(
+                OctetString::new(Bytes::from_static(b"\xed\xb2\xc0"))
+            ).is_err()
+        );
+        assert!(
+            Utf8String::new(
+                OctetString::new(Bytes::from_static(b"\xed\xc0\xb2"))
+            ).is_err()
+        );
+        assert!(
+            Utf8String::new(
+                OctetString::new(Bytes::from_static(b"\xf4\xc0\xb2\xb2"))
+            ).is_err()
+        );
+        assert!(
+            Utf8String::new(
+                OctetString::new(Bytes::from_static(b"\xf4\xb2\xc0\xb2"))
+            ).is_err()
+        );
+        assert!(
+            Utf8String::new(
+                OctetString::new(Bytes::from_static(b"\xf4\xb2\xb2\xc0"))
+            ).is_err()
+        );
     }
 }
