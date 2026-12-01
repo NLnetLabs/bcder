@@ -371,7 +371,7 @@ impl Ord for Integer {
                         for (l, r) in self.0.iter().zip(other.0.iter()) {
                             match l.cmp(r) {
                                 cmp::Ordering::Equal => { }
-                                cmp => return cmp.reverse()
+                                cmp => return cmp
                             }
                         }
                         cmp::Ordering::Equal
@@ -753,6 +753,11 @@ mod test {
                 )
             }
         }
+
+        assert_eq!(
+            cmp::Ordering::Greater,
+            Integer::from(-0xFFFE).cmp(&Integer::from(-0xFFFF))
+        );
     }
 
     #[test]
