@@ -676,7 +676,9 @@ impl<'a, S: Source + 'a> Constructed<'a, S> {
                     "unexpected end of value"
                 ))
             }
-        }
+        } 
+
+        Tag::check_combination(self.source, tag, constructed, self.mode)?;
 
         match length {
             Length::Definite(len) => {
@@ -1092,6 +1094,8 @@ impl<'a, S: Source + 'a> Constructed<'a, S> {
             // Get a the ‘header’ of a value.
             let (tag, constructed) = Tag::take_from(self.source)?;
             let length = Length::take_from(self.source, self.mode)?;
+
+            Tag::check_combination(self.source, tag, constructed, self.mode)?;
 
             if !constructed {
                 if tag == Tag::END_OF_VALUE {
