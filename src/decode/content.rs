@@ -1147,6 +1147,11 @@ impl<'a, S: Source + 'a> Constructed<'a, S> {
                 // likes it. Check that there is enough limit left for the
                 // value. If so, push the limit at the end of the value to
                 // the stack, update the limit to our length, and continue.
+                if tag == Tag::END_OF_VALUE {
+                    return Err(self.content_err(
+                        "constructed end of value marker"
+                    ));
+                }
                 if let Err(err) = op(tag, constructed, stack.len()) {
                     return Err(self.content_err(err));
                 }
@@ -1168,6 +1173,11 @@ impl<'a, S: Source + 'a> Constructed<'a, S> {
             else {
                 // Indefinite constructed value. Simply push a `None` to the
                 // stack, if the caller likes it.
+                if tag == Tag::END_OF_VALUE {
+                    return Err(self.content_err(
+                        "constructed end of value marker"
+                    ));
+                }
                 if let Err(err) = op(tag, constructed, stack.len()) {
                     return Err(self.content_err(err));
                 }
