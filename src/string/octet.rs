@@ -453,9 +453,7 @@ impl Ord for OctetString {
 
 impl hash::Hash for OctetString {
     fn hash<H: hash::Hasher>(&self, state: &mut H) {
-        for part in self.iter() {
-            part.hash(state)
-        }
+        self.to_bytes().hash(state);
     }
 }
 
