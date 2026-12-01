@@ -58,7 +58,7 @@ use crate::tag::Tag;
 ///
 /// At this time, the `BitString` type does not implement the constructed
 /// encoding of a bit string.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct BitString {
     /// The number of unused bits in the last byte.
     unused: u8,
@@ -308,6 +308,38 @@ impl encode::PrimitiveContent for BitString {
         target.write_all(&[self.unused])?;
         target.write_all(self.bits.as_ref())
     }
+}
+
+//------------ PartialEq and Eq ----------------------------------------------
+
+impl PartialEq for BitString {
+    fn eq(&self, other: &Self) -> bool {
+        if self.bits.len() != other.bits.len() {
+            return false;
+        }
+        if self.unused() != other.unused() {
+            return false;
+        }
+        if self.bits.is_empty() {
+            return true;
+        }
+
+        let last_idx = self.bits.len() - 1;
+
+        // Check first parts (excluding the last byte) match
+        for i in 0..last_idx {
+            if self.bits[i] != other.bits[i] {
+                return false;
+            }
+        }
+
+        // Check the last part matches for the amount of bits that are used
+        self.bits[last_idx] >> self.unused() == other.bits[last_idx] >> self.unused()
+    }
+}
+
+impl Eq for BitString {
+    
 }
 
 
