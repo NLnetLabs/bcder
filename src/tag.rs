@@ -368,6 +368,12 @@ impl Tag {
     pub fn take_opt_from<S: Source>(
         source: &mut S,
     ) -> Result<Option<(Self, bool)>, DecodeError<S::Error>> {
+        // First octet.
+        //
+        // Bits 8 and 7 are the class.
+        // Bit 6 is primitive (0) or constructed (1).
+        // Bits 1 to 5 are the tag number for tag numbers 0 to 30 or all
+        // 1 for multi-octet form.
         let byte = match source.take_opt_u8()? {
             Some(byte) => byte,
             None => return Ok(None)
@@ -375,16 +381,42 @@ impl Tag {
         // clear constructed bit
         let mut data = [byte & !Tag::CONSTRUCTED_MASK, 0, 0, 0];
         let constructed = byte & Tag::CONSTRUCTED_MASK != 0;
-        if (data[0] & Tag::SINGLEBYTE_DATA_MASK) == Tag::SINGLEBYTE_DATA_MASK {
-            for i in 1..=3 {
-                data[i] = source.take_u8()?;
-                if data[i] & Tag::LAST_OCTET_MASK == 0 {
-                    return Ok(Some((Tag(data), constructed)));
-                }
-            }
-        } else {
-            return Ok(Some((Tag(data), constructed)));
+
+        if data[0] & Tag::SINGLEBYTE_DATA_MASK != Tag::SINGLEBYTE_DATA_MASK {
+            return Ok(Some((Tag(data), constructed)))
         }
+
+        // Second octet.
+        //
+        // Last octet if bit 8 is zero. Bits 7 to 1 must not all be zero
+        // (shortest possible encoding).
+        data[1] = source.take_u8()?;
+        if data[1] & !Tag::LAST_OCTET_MASK == 0 {
+            return Err(source.content_err(
+                "invalid tag value (X.690 8.1.2.4.2c: bits 7 to 1 of the \
+                first subsequent octet shall not all be zero.)"
+            ));
+        }
+        if data[1] & Tag::LAST_OCTET_MASK == 0 {
+            return Ok(Some((Tag(data), constructed)))
+        }
+
+        // Third octet.
+        //
+        // All bit patterns allowed. Last octet if bit 8 is zero.
+        data[2] = source.take_u8()?;
+        if data[2] & Tag::LAST_OCTET_MASK == 0 {
+            return Ok(Some((Tag(data), constructed)))
+        }
+
+        // Fourth octet.
+        //
+        // All bit patterns allowed. Last octet if bit 8 is zero.
+        data[3] = source.take_u8()?;
+        if data[3] & Tag::LAST_OCTET_MASK == 0 {
+            return Ok(Some((Tag(data), constructed)))
+        }
+
         Err(source.content_err(
             "tag values longer than 4 bytes not implemented"
         ))
@@ -437,6 +469,12 @@ impl Tag {
                     ))
                 }
                 i += 1;
+            }
+            if data[1] & !Tag::LAST_OCTET_MASK == 0 {
+                return Err(source.content_err(
+                    "invalid tag value (8.1.2.4.2c: bits 7 to 1 of the first \
+                    subsequent octet shall not all be zero.)"
+                ));
             }
         }
         let (tag, constructed) = (
@@ -697,15 +735,21 @@ mod test {
 
     #[test]
     fn test_tags_failures() {
+        // A tag longer than four bytes.
         let large_tag = [
             0b1111_1111, 0b1000_0000, 0b1000_0000, 0b1000_0000, 0b1000_0000
         ];
-        assert!(
-            Tag::take_from(&mut large_tag.into_source()).is_err()
-        );
+        assert!(Tag::take_from(&mut large_tag.into_source()).is_err());
+
+        // A tag ending short.
         let short_tag = [0b1111_1111, 0b1000_0000];
-        assert!(
-            Tag::take_from(&mut short_tag.into_source()).is_err()
-        );
+        assert!(Tag::take_from(&mut short_tag.into_source()).is_err());
+
+        // Two tags encoded in more bytes than necessary.
+        let tag = [0b1111_1111, 0b0000_0000];
+        assert!(Tag::take_from(&mut tag.into_source()).is_err());
+
+        let tag = [0b1111_1111, 0b1000_0000, 0b0111_0000];
+        assert!(Tag::take_from(&mut tag.into_source()).is_err());
     }
 }
